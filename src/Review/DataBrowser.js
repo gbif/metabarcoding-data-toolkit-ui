@@ -11,6 +11,7 @@ import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import LeafletMap from "./Map";
 import TaxonomicSimilarity from "./TaxonomicSimilarity"
 import TaxonomyBarplot from "./TaxonomyBarplot";
+import Diversity from "./Diversity";
 import _ from "lodash"
 import { getPromiseState } from "../Util/promises"
 import withContext from "../Components/hoc/withContext";
@@ -296,7 +297,7 @@ const geoJsonFilterFn = (geoJsonFeature) => {
         <Row>
             <Col span={12}> {geoJson && <LeafletMap geoJson={geoJson} onFeatureClick={setSelectedSample} selectedSample={selectedSample} geoJsonFilter={geoJsonFilterFn}/>}
                 <Tabs defaultActiveKey="1" onChange={activeKey => {
-                    if(['1', '2'].includes(activeKey)){
+                    if(['1', '2', '5'].includes(activeKey)){
                         setGeoJsonFilter(null)
                     }
                 }  } items={[
@@ -312,6 +313,11 @@ const geoJsonFilterFn = (geoJsonFeature) => {
                         children: <TaxonomicSimilarity 
                                         datasetKey={dataset?.id} 
                                         sampleHeaders={(sampleDataTypes || []).filter(e => e.type.startsWith("<")).map(e => e.key) } loading={!samplesLoaded} jaccard={metrics?.jaccard} brayCurtis={metrics?.brayCurtis} sampleLabels={samples?.id} onSampleClick={setSelectedSample} selectedSample={selectedSample} />,
+                    },
+                    {
+                        key: '5',
+                        label: 'Diversity',
+                        children: <Diversity datasetKey={dataset?.id} samples={samples} loading={!samplesLoaded} onSampleClick={setSelectedSample} selectedSample={selectedSample} />,
                     },
                     {
                         key: '3',
