@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import config from "../config";
 import axios from "axios"
 import Layout from "../Layout/Layout";
@@ -13,6 +13,7 @@ import TaxonomicSimilarity from "./TaxonomicSimilarity"
 import TaxonomyBarplot from "./TaxonomyBarplot";
 import Diversity from "./Diversity";
 import OtuTable from "./OtuTable";
+import { getFields } from "./fields";
 import _ from "lodash"
 import { getPromiseState } from "../Util/promises"
 import withContext from "../Components/hoc/withContext";
@@ -44,6 +45,7 @@ const DataBrowser = ({ dataset }) => {
     const [geoJsonFilter, setGeoJsonFilter] = useState(null)
     const [sampleDataTypes, setSampleDataTypes] = useState(null)
     let [searchParams, setSearchParams] = useSearchParams();
+    const fields = useMemo(() => getFields(samples), [samples])
 
 
     useEffect(() => {
@@ -200,7 +202,7 @@ const geoJsonFilterFn = (geoJsonFeature) => {
                     {
                         key: '1',
                         label: `Taxonomy barplot`,
-                        children: <TaxonomyBarplot datasetKey={dataset?.id} sampleIds={samples?.id || (samplesLoaded ? NO_SAMPLES : null)} onSampleClick={setSelectedSample} selectedSample={selectedSample} />,
+                        children: <TaxonomyBarplot datasetKey={dataset?.id} sampleIds={samples?.id || (samplesLoaded ? NO_SAMPLES : null)} fields={fields} onSampleClick={setSelectedSample} selectedSample={selectedSample} />,
                     },
 
                     {
@@ -213,7 +215,7 @@ const geoJsonFilterFn = (geoJsonFeature) => {
                     {
                         key: '5',
                         label: 'Diversity',
-                        children: <Diversity datasetKey={dataset?.id} samples={samples} loading={!samplesLoaded} onSampleClick={setSelectedSample} selectedSample={selectedSample} />,
+                        children: <Diversity datasetKey={dataset?.id} samples={samples} fields={fields} loading={!samplesLoaded} onSampleClick={setSelectedSample} selectedSample={selectedSample} />,
                     },
                     {
                         key: '3',

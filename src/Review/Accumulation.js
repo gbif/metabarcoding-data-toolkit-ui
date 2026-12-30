@@ -6,9 +6,9 @@ import axios from "axios";
 import config from "../config";
 import { numberFormatter } from "../Util/formatters";
 import { escapeHtml } from "../Util/html";
+import { byName } from "./fields";
 const { Text } = Typography;
 
-const byName = new Intl.Collator("en", { numeric: true }).compare;
 // There are more groups than colors, so they are told apart by the dashes as well
 const DASHES = ["Solid", "ShortDash", "Dot"];
 
