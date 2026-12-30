@@ -3,7 +3,7 @@ import { Row, Col, Typography, Alert, Divider, Tabs } from 'antd';
 import axios from 'axios';
 import config from '../config';
 import withContext from '../Components/hoc/withContext';
-import TaxonomyBarplot from '../Review/TaxonomyBarplot';
+import TaxonomyBarplot, { NOT_CLASSIFIED } from '../Review/TaxonomyBarplot';
 import LeafletMap from '../Review/Map';
 import AssertionFilter from './AssertionFilter';
 import ReadCountFilter from './ReadCountFilter';
@@ -58,13 +58,16 @@ export const columnsFor = (dwcdpVersion) =>
 
 // ─── Data helpers ─────────────────────────────────────────────────────────────
 
+// The queries return 'Unknown' when there is no value
+const getTaxon = (row, rank) => !row[rank] || row[rank] === 'Unknown' ? NOT_CLASSIFIED : row[rank];
+
 const buildTaxonomyDataMap = (aggRows, ranks) => {
     const map = Object.fromEntries(ranks.map(r => [r, {}]));
     for (const row of aggRows) {
         const asvCount = Number(row.asvCount) || 0;
         const readCount = Number(row.readCount) || 0;
         for (const rank of ranks) {
-            const taxon = row[rank] || 'Unknown';
+            const taxon = getTaxon(row, rank);
             if (!map[rank][taxon]) map[rank][taxon] = { value: 0, readCount: 0 };
             map[rank][taxon].value += asvCount;
             map[rank][taxon].readCount += readCount;
@@ -81,7 +84,7 @@ const buildTaxonomyBySampleMap = (perEventRows, ranks) => {
         const readCount = Number(row.readCount) || 0;
         if (!map[eventID]) map[eventID] = Object.fromEntries(ranks.map(r => [r, {}]));
         for (const rank of ranks) {
-            const taxon = row[rank] || 'Unknown';
+            const taxon = getTaxon(row, rank);
             if (!map[eventID][rank][taxon]) map[eventID][rank][taxon] = { value: 0, readCount: 0 };
             map[eventID][rank][taxon].value += asvCount;
             map[eventID][rank][taxon].readCount += readCount;
