@@ -16,6 +16,9 @@ let DefaultIcon = L.icon({
 });
 
 L.Marker.prototype.options.icon = DefaultIcon;
+// Keeps the samples away from the edge of the map, and from the zoom buttons in the top left corner
+const PADDING = { paddingTopLeft: [65, 30], paddingBottomRight: [30, 30] };
+
 var geojsonMarkerOptions = {
   radius: 4,
   fillColor: "#021691",
@@ -112,7 +115,7 @@ const MapContent = ({ geoJson, onFeatureClick, selectedSample, setError, geoJson
       // Fit to the visible (possibly filtered) markers, unless a specific
       // sample is already selected (handled by the selectedSample effect).
       if (!selectedSample && markers.getLayers().length > 0) {
-        map.fitBounds(markers.getBounds());
+        map.fitBounds(markers.getBounds(), PADDING);
       }
     } catch (error) {
       console.log(error.message)
@@ -160,7 +163,7 @@ useEffect(()=> {
             [extent[1], extent[0]],
             [extent[3], extent[2]]
 
-          ]);
+          ], PADDING);
         } catch (error) {
           console.log(error)
         }
