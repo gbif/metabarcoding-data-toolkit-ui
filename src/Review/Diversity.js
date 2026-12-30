@@ -22,6 +22,9 @@ const MAX_GROUPS = 30;
 // With fewer samples than this, a box says less than the points themselves
 const MIN_SAMPLES_FOR_BOX = 5;
 
+const POINT = { color: "rgba(44, 123, 182, 0.6)", marker: { radius: 3 } };
+const SELECTED_POINT = { color: "#d4380d", marker: { radius: 6 } };
+
 const isBlank = value => value === null || value === undefined || `${value}`.trim() === "";
 const byName = new Intl.Collator("en", { numeric: true }).compare;
 
@@ -86,14 +89,14 @@ const getChartOptions = ({ points, groups, measure, compareBy, selectedSample, o
   series.push({
     type: "scatter",
     name: "Sample",
-    color: "rgba(44, 123, 182, 0.6)",
     turboThreshold: 0,
     jitter: { x: groups ? 0.15 : 0 },
     cursor: "pointer",
-    marker: { radius: 3, symbol: "circle" },
-    data: points.map(({ sample, x, y }) => sample === selectedSample
-      ? { sample, x, y, color: "#d4380d", marker: { radius: 6 } }
-      : { sample, x, y }),
+    marker: { symbol: "circle" },
+    // Every point has a color and a size, as Highcharts keeps the old ones when they are left out
+    data: points.map(({ sample, x, y }) => ({
+      sample, x, y, ...(sample === selectedSample ? SELECTED_POINT : POINT)
+    })),
     point: { events: { click: e => onSampleClick(e.point.sample) } }
   });
   return {
