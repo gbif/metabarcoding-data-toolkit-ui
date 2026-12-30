@@ -3,7 +3,7 @@ import axios from "axios";
 import Layout from "../Layout/Layout";
 import PageContent from "../Layout/PageContent";
 import { Table, Typography, Card, Result, Button, Popconfirm, Input, Space} from "antd";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { axiosWithAuth } from "../Auth/userApi";
 import { LuExternalLink } from "react-icons/lu";
 import { DeleteOutlined, SearchOutlined } from '@ant-design/icons';
@@ -15,7 +15,7 @@ import Highlighter from 'react-highlight-words';
 
 
 import config from "../config";
-const { Title, Text } = Typography;
+const { Title, Text, Paragraph } = Typography;
 const { Meta } = Card;
 
 function Admin({user, setLoginFormVisible}) {
@@ -88,7 +88,7 @@ function Admin({user, setLoginFormVisible}) {
     ),
     filterIcon: filtered => <SearchOutlined style={{ color: filtered ? '#1677ff' : undefined }} />,
     onFilter: (value, record) =>
-      record[dataIndex].toString().toLowerCase().includes(value.toLowerCase()),
+      (record[dataIndex] ?? '').toString().toLowerCase().includes(value.toLowerCase()),
     filterDropdownProps: {
       onOpenChange(open) {
         if (open) {
@@ -99,17 +99,6 @@ function Admin({user, setLoginFormVisible}) {
         }
       },
     },
-    render: text =>
-      searchedColumn === dataIndex ? (
-        <Highlighter
-          highlightStyle={{ backgroundColor: '#ffc069', padding: 0 }}
-          searchWords={[searchText]}
-          autoEscape
-          textToHighlight={text ? text.toString() : ''}
-        />
-      ) : (
-        text
-      ),
   });
   const navigate = useNavigate()
 
@@ -155,6 +144,8 @@ function Admin({user, setLoginFormVisible}) {
 {/*         <Title level={4}> All datasets in the tool </Title>
  */}
         <Table 
+        size="small"
+        scroll={{ x: true }}
         loading={loading}
         dataSource={datasets}
         rowKey="dataset_id"
@@ -165,8 +156,18 @@ function Admin({user, setLoginFormVisible}) {
                 dataIndex: "title",
                 key: "title",
                 sorter: (a,b) => (a.title < b.title) ? 1 : ((b.title < a.title) ? -1 : 0),
-                render: (text, record) =>  <a href="" onClick={()=> navigate(`/dataset/${record.dataset_id}/upload`)}>{text || <LuExternalLink />}</a> ,
                 ...getColumnSearchProps('title'),
+                render: (text, record) => <Paragraph ellipsis={{ rows: 2, tooltip: text }} style={{ minWidth: 180, marginBottom: 0 }}>
+                  <Link to={`/dataset/${record.dataset_id}/upload`}>
+                    {!text && <LuExternalLink />}
+                    {text && (searchedColumn === 'title' ? <Highlighter
+                      highlightStyle={{ backgroundColor: '#ffc069', padding: 0 }}
+                      searchWords={[searchText]}
+                      autoEscape
+                      textToHighlight={text.toString()}
+                    /> : text)}
+                  </Link>
+                </Paragraph>,
             },
             {
               title: "",
@@ -178,7 +179,7 @@ function Admin({user, setLoginFormVisible}) {
               title: "",
               dataIndex: "log",
               key: "log",
-              render: (text, record) => <><Button type="link" href={`${config.backend}/dataset/${record.dataset_id}/log.txt`} target="_blank" rel="noreferrer" >Log</Button>{record?.validation_id && <>|<Button type="link" href={`https://tools.gbif.org/tools/data-validator/${record.validation_id}`} target="_blank" rel="noreferrer" >Validation report</Button></> }</>,
+              render: (text, record) => <><a href={`${config.backend}/dataset/${record.dataset_id}/log.txt`} target="_blank" rel="noreferrer">Log</a>{record?.validation_id && <> | <a href={`https://tools.gbif.org/tools/data-validator/${record.validation_id}`} target="_blank" rel="noreferrer">Validation report</a></> }</>,
           },
             {
                 title: "Created",
@@ -202,7 +203,7 @@ function Admin({user, setLoginFormVisible}) {
 
             },
             {
-                title: "Sample count",
+                title: "Samples",
                 dataIndex: "sample_count",
                 key: "sample_count",
                 sorter: (a,b) => (a.sample_count < b.sample_count) ? 1 : ((b.sample_count < a.sample_count) ? -1 : 0),
@@ -210,7 +211,7 @@ function Admin({user, setLoginFormVisible}) {
                 render: (text, record) => (record.taxon_count > 0 && record.sample_count > 0) ? <Button style={{padding: 0}} type="link" onClick={()=> navigate(`/dataset/${record.dataset_id}`)}>{numberFormatter.format(record?.sample_count)}</Button> : numberFormatter.format(record?.sample_count)
             },
             {
-                title: "Taxon count",
+                title: "Taxa",
                 dataIndex: "taxon_count",
                 key: "taxon_count",
                 sorter: (a,b) => (a.taxon_count < b.taxon_count) ? 1 : ((b.taxon_count < a.taxon_count) ? -1 : 0),
@@ -219,7 +220,7 @@ function Admin({user, setLoginFormVisible}) {
 
             },
             {
-                title: "Occurrence count",
+                title: "Occurrences",
                 dataIndex: "occurrence_count",
                 key: "occurrence_count",
                 sorter: (a,b) => (a.occurrence_count < b.occurrence_count) ? 1 : ((b.occurrence_count < a.occurrence_count) ? -1 : 0),
