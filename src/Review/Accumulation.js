@@ -15,7 +15,7 @@ const DASHES = ["Solid", "ShortDash", "Dot"];
 const getChartOptions = (curves, groupBy) => {
   const { colors } = Highcharts.getOptions();
   return {
-    chart: { type: "line", zoomType: "xy", animation: false },
+    chart: { type: "line", zoomType: "xy", animation: false, height: 500 },
     title: { text: "" },
     legend: { enabled: !!groupBy },
     credits: { enabled: false },
