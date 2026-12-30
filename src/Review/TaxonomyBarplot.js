@@ -18,6 +18,12 @@ const configOptions = [
     { byAbundance: false, stacking: 'percent', label: 'Relative OTU/ASV abundance' },
     { byAbundance: false, stacking: 'normal', label: 'Absolute OTU/ASV abundance' }];
 
+const OTHER_TAXA = 'Other taxa';
+// The key for OTUs without a value at a rank, in the data given to the chart
+export const NOT_CLASSIFIED = 'Not classified';
+// There are only 10 colors, for the top 10 taxa
+const GREYS = { [OTHER_TAXA]: '#bfbfbf', [NOT_CLASSIFIED]: '#e6e6e6' };
+
 // Kingdom is deliberately absent: it is offered by neither the review nor the dashboard view
 const DEFAULT_RANKS = ['phylum', 'class', 'order', 'family', 'genus'];
 
@@ -78,22 +84,27 @@ const TaxonomyBarplot = ({ dataset, onSampleClick, selectedSample, taxonomyDataM
             const dataMap = taxonomyDataMap[rank]
             if (!dataMap) return { series: [], categories: [] };
            
-            const sortedData = Object.keys(dataMap).map(key => {
+            const sortedData = Object.keys(dataMap).filter(key => key !== NOT_CLASSIFIED).map(key => {
                return { name: key, value: byAbundance ? dataMap[key].readCount :  dataMap[key].value}
             }).sort((a, b) => b.value - a.value);
             const topTaxa = sortedData.slice(0, 10).map(e => e.name);
-            const topTaxaSet = new Set(topTaxa);
+            const notOther = new Set([...topTaxa, NOT_CLASSIFIED]);
             const categories = Object.keys(taxonomyBySampleDataMap);
-            console.log(topTaxa)
-            const series = [...topTaxa, 'Other taxa'].map(taxon => ({
+            const taxa = [
+                ...topTaxa,
+                ...(sortedData.length > topTaxa.length ? [OTHER_TAXA] : []),
+                ...(dataMap[NOT_CLASSIFIED] ? [NOT_CLASSIFIED] : [])
+            ];
+            const { colors } = Highcharts.getOptions();
+            const series = taxa.map((taxon, i) => ({
                 name: taxon,
-                // There are 10 colors, so this one would get the same as the first taxon
-                ...(taxon === 'Other taxa' ? { color: '#bfbfbf' } : {}),
+                // Always set, as Highcharts keeps the old color when it is left out
+                color: GREYS[taxon] || colors[i % colors.length],
                 data: categories.map(sampleID => {
                     const sample = taxonomyBySampleDataMap[sampleID][rank];
-                    return taxon !== 'Other taxa' ? 
+                    return taxon !== OTHER_TAXA ? 
                     ((byAbundance ? sample?.[taxon]?.readCount : sample?.[taxon]?.value )|| 0) 
-                    : Object.keys(sample).reduce((acc, cur) => (topTaxaSet.has(cur) ? acc : acc + (byAbundance ? sample[cur].readCount : sample[cur].value)), 0)
+                    : Object.keys(sample).reduce((acc, cur) => (notOther.has(cur) ? acc : acc + (byAbundance ? sample[cur].readCount : sample[cur].value)), 0)
                 }),
                 point: {
                     events: {

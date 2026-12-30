@@ -10,7 +10,7 @@ import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 
 import LeafletMap from "./Map";
 import TaxonomicSimilarity from "./TaxonomicSimilarity"
-import TaxonomyBarplot from "./TaxonomyBarplot";
+import TaxonomyBarplot, { NOT_CLASSIFIED } from "./TaxonomyBarplot";
 import _ from "lodash"
 import { getPromiseState } from "../Util/promises"
 import withContext from "../Components/hoc/withContext";
@@ -210,14 +210,6 @@ const DataBrowser = ({ dataset }) => {
             samples.forEach(sample => {
                 sample.taxonomy.forEach(row => {
                     ['kingdom', 'phylum', 'class', 'order', 'family', 'genus'].forEach(rank => {
-                        if (row?.[rank] && dataMap[rank][row?.[rank]]) {
-                            dataMap[rank][row?.[rank]].value += row.value
-                            dataMap[rank][row?.[rank]].readCount += row.readCount
-                        } else {
-                            dataMap[rank][row?.[rank]] = {}
-                            dataMap[rank][row?.[rank]].value =  row.value
-                            dataMap[rank][row?.[rank]].readCount =  row.readCount
-                        }
                         if (!dataBySampleMap[sample?.id]) {
                             dataBySampleMap[sample?.id] = {
                                 'kingdom':{},
@@ -228,15 +220,14 @@ const DataBrowser = ({ dataset }) => {
                                      'genus' : {}
                             }
                         }
-                        if (row?.[rank] && dataBySampleMap?.[sample?.id]?.[rank]?.[row?.[rank]]) {
-                            dataBySampleMap[sample?.id][rank][row?.[rank]].value += row.value
-                            dataBySampleMap[sample?.id][rank][row?.[rank]].readCount += row.readCount
-                            
-                        } else if (row?.[rank] && !dataBySampleMap[sample?.id]?.[rank]?.[row?.[rank]]) {
-                            dataBySampleMap[sample?.id][rank][row?.[rank]] = {}
-                            dataBySampleMap[sample?.id][rank][row?.[rank]].value = row.value
-                            dataBySampleMap[sample?.id][rank][row?.[rank]].readCount = row.readCount
-                        }
+                        const taxon = row?.[rank] || NOT_CLASSIFIED;
+                        [dataMap[rank], dataBySampleMap[sample?.id][rank]].forEach(map => {
+                            if (!map[taxon]) {
+                                map[taxon] = { value: 0, readCount: 0 }
+                            }
+                            map[taxon].value += row.value
+                            map[taxon].readCount += row.readCount
+                        })
                     })
                     
                 })
@@ -256,7 +247,7 @@ const DataBrowser = ({ dataset }) => {
             if(rank === "kingdom"){
                 console.log(Object.keys(dataMap))
             }
-            const sortedData = Object.keys(dataMap).filter(key => !!key).map(key => {
+            const sortedData = Object.keys(dataMap).filter(key => key !== NOT_CLASSIFIED).map(key => {
                return { name: key, value: dataMap[key].value}
             }).sort((a, b) => b.value - a.value);
             const topTaxa = sortedData.slice(0, 10).map(e => e.name);
