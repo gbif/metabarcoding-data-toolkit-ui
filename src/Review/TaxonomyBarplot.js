@@ -9,6 +9,7 @@ import HC_exporting from "highcharts/modules/exporting";
 import HighchartsReact from "highcharts-react-official";
 import { numberFormatter } from "../Util/formatters";
 import { escapeHtml } from "../Util/html";
+import { byName, isBlank } from "./fields";
 
 const { Text } = Typography;
 HC_exporting(Highcharts);
@@ -46,6 +47,8 @@ const getTableFromResponse = ({ taxa, other, notClassified }, sampleIds) => {
     const withReads = sampleIds.map((_, i) => i).filter(i => rows.some(({ values }) => values[i] > 0));
     return {
         samples: withReads.map(i => `${sampleIds[i]}`),
+        // where the samples are in the metadata
+        indexes: withReads,
         taxa: rows.map(({ name, values }) => ({ name, values: withReads.map(i => values[i]) }))
     };
 };
@@ -80,43 +83,65 @@ const getTableFromMaps = (taxonomyDataMap, taxonomyBySampleDataMap, rank, byAbun
     };
 };
 
+/** The samples of the table with these positions */
+const selectSamples = ({ samples, indexes, taxa }, positions) => ({
+    samples: positions.map(i => samples[i]),
+    indexes: positions.map(i => indexes[i]),
+    taxa: taxa.map(({ name, values }) => ({ name, values: positions.map(i => values[i]) }))
+});
+
+/** One bar for each group of samples, given by their positions in the table */
+const getAverages = ({ samples, taxa }, groups, relative) => {
+    // The average of the shares, so a sample with many reads does not count for more than the others
+    const totals = relative && samples.map((_, i) => sum(taxa.map(({ values }) => values[i])));
+    return taxa.map(({ name, values }) => ({
+        name,
+        data: groups.map(positions => sum(positions.map(i => relative ? 100 * values[i] / totals[i] : values[i])) / positions.length)
+    }));
+};
+
 /**
  * The bars for the samples from start up to end. bars has the first and last sample of each, which
  * are the same when size, the number of samples in a bar, is 1.
  */
-const getBars = ({ samples, taxa }, start, end, relative) => {
+const getBars = (table, start, end, relative) => {
     const count = end - start;
     const size = count > MAX_SINGLE_BARS ? Math.ceil(count / AVERAGED_BARS) : 1;
     const bars = Array.from({ length: Math.ceil(count / size) }, (_, i) => ({
         first: start + i * size,
         last: Math.min(start + (i + 1) * size, end) - 1
     }));
-    if (size === 1) {
-        return { size, bars, series: taxa.map(({ name, values }) => ({ name, data: values.slice(start, end) })) };
-    }
-    // The average of the shares, so a sample with many reads does not count for more than the others
-    const totals = relative && samples.map((_, i) => sum(taxa.map(({ values }) => values[i])));
     return {
         size,
         bars,
-        series: taxa.map(({ name, values }) => ({
-            name,
-            data: bars.map(({ first, last }) => {
-                let total = 0;
-                for (let i = first; i <= last; i++) {
-                    total += relative ? 100 * values[i] / totals[i] : values[i];
-                }
-                return total / (last - first + 1);
-            })
-        }))
+        series: size === 1
+            ? table.taxa.map(({ name, values }) => ({ name, data: values.slice(start, end) }))
+            : getAverages(table, bars.map(({ first, last }) => Array.from({ length: last - first + 1 }, (_, i) => first + i)), relative)
     };
+};
+
+/** The name and the positions in the table of each group. Samples without a value are in none. */
+const getGroups = ({ indexes }, values) => {
+    const groups = new Map();
+    indexes.forEach((index, position) => {
+        if (isBlank(values[index])) {
+            return;
+        }
+        const name = `${values[index]}`;
+        if (!groups.has(name)) {
+            groups.set(name, []);
+        }
+        groups.get(name).push(position);
+    });
+    return [...groups].map(([name, positions]) => ({ name, positions })).sort((a, b) => byName(a.name, b.name));
 };
 
 /**
  * The review page gives a datasetKey and the sampleIds, and the data is fetched for one rank at a time.
+ * It can also give the metadata fields from getFields, to group the samples by.
  * The dashboard gives the data itself, in taxonomyDataMap and taxonomyBySampleDataMap.
  */
-const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample, taxonomyDataMap, taxonomyBySampleDataMap, taxonomyLoading, ranks }) => {
+const TaxonomyBarplot = ({ datasetKey, sampleIds, fields, onSampleClick, selectedSample, taxonomyDataMap, taxonomyBySampleDataMap, taxonomyLoading, ranks }) => {
     // A dataset determined only to family and genus has no data for the higher ranks, so the
     // caller may restrict the selector to what it actually holds. Defaults to the full list,
     // which is what the review page passes.
@@ -130,6 +155,9 @@ const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample,
     const [failed, setFailed] = useState(false);
     // The samples zoomed in on, from the first up to the second, or null for all
     const [range, setRange] = useState(null);
+    // The metadata field with the groups, and the name of the group that is opened to see its samples
+    const [groupBy, setGroupBy] = useState(null);
+    const [openGroup, setOpenGroup] = useState(null);
     const chartRef = useRef()
     const hoverPoint = useRef(null);
     // Highcharts keeps the first handlers it gets, so they look up the current ones here
@@ -144,6 +172,8 @@ const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample,
 
     useEffect(() => {
         setResponse(null);
+        setGroupBy(null);
+        setOpenGroup(null);
     }, [datasetKey])
 
     useEffect(() => {
@@ -165,12 +195,20 @@ const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample,
         return () => { current = false };
     }, [datasetKey, rank, byAbundance])
 
-    const table = useMemo(() => {
+    const allSamples = useMemo(() => {
         if (datasetKey) {
             return response && sampleIds ? getTableFromResponse(response, sampleIds) : null;
         }
         return taxonomyDataMap && taxonomyBySampleDataMap ? getTableFromMaps(taxonomyDataMap, taxonomyBySampleDataMap, rank, byAbundance) : null;
     }, [datasetKey, response, sampleIds, taxonomyDataMap, taxonomyBySampleDataMap, rank, byAbundance])
+
+    const groupFields = Object.keys(fields || {}).filter(field => fields[field].type === 'groups');
+    const groupValues = groupBy && fields?.[groupBy]?.values;
+    const groups = useMemo(() => allSamples && groupValues ? getGroups(allSamples, groupValues) : null, [allSamples, groupValues])
+    const opened = groups?.find(({ name }) => name === openGroup);
+    const table = useMemo(() => opened ? selectSamples(allSamples, opened.positions) : allSamples, [allSamples, opened])
+    // One bar for each group, instead of the samples
+    const grouped = !!groups && !opened;
 
     const samplesKey = table?.samples.join('\n');
     useEffect(() => {
@@ -180,10 +218,23 @@ const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample,
     const sampleCount = table?.samples.length || 0;
     const start = range && range[0] < sampleCount ? range[0] : 0;
     const end = range ? Math.min(range[1], sampleCount) : sampleCount;
-    const chart = useMemo(() => table && getBars(table, start, end, relative), [table, start, end, relative])
+    const chart = useMemo(() => {
+        if (!table) {
+            return null;
+        }
+        return grouped
+            ? { bars: groups, series: getAverages(table, groups.map(({ positions }) => positions), relative) }
+            : getBars(table, start, end, relative);
+    }, [table, grouped, groups, start, end, relative])
+    const averaged = grouped || chart?.size > 1;
+    const formatAverage = (value) => `${formatDecimals.format(value)}${relative ? '%' : ''} on average`;
 
     handlers.current = {
         click: (index) => {
+            if (grouped) {
+                setOpenGroup(chart.bars[index].name);
+                return;
+            }
             const { first, last } = chart.bars[index];
             if (chart.size > 1) {
                 setRange([first, last + 1]);
@@ -199,12 +250,16 @@ const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample,
             }
         },
         tooltip: (point) => {
-            const { first, last } = chart.bars[point.index];
             const taxon = escapeHtml(point.series.name);
+            if (grouped) {
+                const { name, positions } = chart.bars[point.index];
+                return `<b>${escapeHtml(name)}</b> (${numberFormatter.format(positions.length)} ${positions.length === 1 ? 'sample' : 'samples'})<br/>${taxon}: ${formatAverage(point.y)}`;
+            }
+            const { first, last } = chart.bars[point.index];
             if (chart.size === 1) {
                 return `<b>${escapeHtml(table.samples[first])}</b><br/>${taxon}: ${numberFormatter.format(point.y)}<br/>Total: ${numberFormatter.format(point.stackTotal)}`;
             }
-            return `<b>Samples ${numberFormatter.format(first + 1)}–${numberFormatter.format(last + 1)}</b><br/>${taxon}: ${formatDecimals.format(point.y)}${relative ? '%' : ''} on average`;
+            return `<b>Samples ${numberFormatter.format(first + 1)}–${numberFormatter.format(last + 1)}</b><br/>${taxon}: ${formatAverage(point.y)}`;
         }
     };
 
@@ -220,7 +275,7 @@ const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample,
         return {
             chart: {
                 type: 'column',
-                zoomType: 'x',
+                zoomType: grouped ? undefined : 'x',
                 height: 500,
                 events: {
                     // Zooming in is showing fewer samples, as the bars may have to be split
@@ -235,16 +290,18 @@ const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample,
                 align: 'center'
             },
             subtitle: {
-                text: size > 1 ? 'Click a bar, or drag across some, to zoom in' : 'Click to inspect a sample'
+                text: grouped ? 'Click a group to see its samples' : size > 1 ? 'Click a bar, or drag across some, to zoom in' : 'Click to inspect a sample'
             },
             xAxis: {
-                categories: bars.map(({ first }) => size > 1 ? numberFormatter.format(first + 1) : table.samples[first]),
-                title: { text: size > 1 ? 'Samples, in the order of the dataset' : null }
+                categories: grouped
+                    ? bars.map(({ name, positions }) => `${name} (n=${positions.length})`)
+                    : bars.map(({ first }) => size > 1 ? numberFormatter.format(first + 1) : table.samples[first]),
+                title: { text: grouped ? groupBy : size > 1 ? 'Samples, in the order of the dataset' : null }
             },
             yAxis: {
                 min: 0,
                 title: {
-                    text: `${size > 1 && !relative ? 'Average ' : ''}${byAbundance ? 'Read count' : 'ASV count'}`
+                    text: `${averaged && !relative ? 'Average ' : ''}${byAbundance ? 'Read count' : 'ASV count'}`
                 },
                 stackLabels: {
                     enabled: false
@@ -306,7 +363,7 @@ const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample,
             hoverPoint.current.setState()
         }
         const index = table.samples.indexOf(`${selectedSample}`);
-        const point = highchart.series[0]?.points?.[chart.bars.findIndex(({ first, last }) => first <= index && index <= last)];
+        const point = highchart.series[0]?.points?.[chart.bars.findIndex(({ first, last, positions }) => positions ? positions.includes(index) : first <= index && index <= last)];
         hoverPoint.current = point || null;
         if (point) {
             point.setState('hover');
@@ -324,10 +381,27 @@ const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample,
         return <Empty style={{ padding: "48px" }} description="The taxonomy chart is not available for this dataset" />;
     }
 
+    const getDescription = () => {
+        const count = (n) => `${numberFormatter.format(n)} ${n === 1 ? 'sample' : 'samples'}`;
+        if (grouped) {
+            const inGroups = sum(groups.map(({ positions }) => positions.length));
+            const left = sampleCount - inGroups;
+            return `${count(inGroups)} in ${groups.length} ${groups.length === 1 ? 'group' : 'groups'}. Each bar is the average of a group.`
+                + (left > 0 ? ` ${count(left)} without a value ${left === 1 ? 'is' : 'are'} left out.` : '');
+        }
+        if (!range && !opened && !averaged) {
+            return null;
+        }
+        return (range ? `Samples ${numberFormatter.format(start + 1)}–${numberFormatter.format(end)} of ${numberFormatter.format(sampleCount)}` : count(sampleCount))
+            + (opened ? ` in ${opened.name}.` : '.')
+            + (averaged ? ` Each bar is the average of ${chart.size}.` : '');
+    };
+    const description = getDescription();
+
     return (
         <>
             <Row>
-            <Col >
+            <Col>
                     <Select style={{ marginLeft: '8px', width: "250px" }}  value={chartConfig.label} onChange={val => {
                         const option = configOptions.find(o => o.label === val)
                         if (option) {
@@ -355,15 +429,29 @@ const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample,
                 
                 
             </Row>
-            {(range || chart.size > 1) && <Flex align="center" justify="space-between" gap={8} style={{ margin: '8px 0 0 8px', minHeight: '32px' }}>
-                <Text type="secondary">
-                    {range ? `Samples ${numberFormatter.format(start + 1)}–${numberFormatter.format(end)} of ${numberFormatter.format(sampleCount)}.` : `${numberFormatter.format(sampleCount)} samples.`}
-                    {chart.size > 1 && ` Each bar is the average of ${chart.size}.`}
-                </Text>
-                {range && <Button onClick={() => setRange(null)}>Show all samples</Button>}
+            {groupFields.length > 0 && <Flex align="center" gap={8} style={{ margin: '8px 0 0 8px', maxWidth: '400px' }}>
+                <Text style={{ whiteSpace: 'nowrap' }}>Group by:</Text>
+                <Select
+                    showSearch
+                    allowClear
+                    placeholder="No groups"
+                    style={{ flex: 1, minWidth: 0 }}
+                    value={groupBy}
+                    onChange={field => {
+                        setGroupBy(field || null);
+                        setOpenGroup(null);
+                    }}
+                    options={groupFields.map(field => ({ value: field, label: field }))}
+                />
+            </Flex>}
+            {description && <Flex align="center" justify="space-between" gap={8} style={{ margin: '8px 0 0 8px', minHeight: '32px' }}>
+                <Text type="secondary">{description}</Text>
+                {range && <Button onClick={() => setRange(null)}>{opened ? 'Show the whole group' : 'Show all samples'}</Button>}
+                {!range && opened && <Button onClick={() => setOpenGroup(null)}>Show all groups</Button>}
             </Flex>}
             <Spin spinning={fetching}>
-                <HighchartsReact ref={chartRef} highcharts={Highcharts} options={options} />
+                {/* A new chart when switching to or from groups, as Highcharts keeps the zoom setting */}
+                <HighchartsReact key={grouped ? 'groups' : 'samples'} ref={chartRef} highcharts={Highcharts} options={options} />
             </Spin></>
     );
 

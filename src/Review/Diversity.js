@@ -9,6 +9,7 @@ import config from "../config";
 import Help from "../Components/Help";
 import { numberFormatter } from "../Util/formatters";
 import { escapeHtml } from "../Util/html";
+import { byName, isBlank, MAX_GROUPS } from "./fields";
 import Rarefaction from "./Rarefaction";
 import Accumulation from "./Accumulation";
 const { Text } = Typography;
@@ -22,39 +23,11 @@ const MEASURES = {
 const RAREFACTION = "rarefaction";
 const ACCUMULATION = "accumulation";
 const READS = "readCount";
-// More groups than this cannot be read in the chart
-const MAX_GROUPS = 30;
 // With fewer samples than this, a box says less than the points themselves
 const MIN_SAMPLES_FOR_BOX = 5;
 
 const POINT = { color: "rgba(44, 123, 182, 0.6)", marker: { radius: 3 } };
 const SELECTED_POINT = { color: "#d4380d", marker: { radius: 6 } };
-
-const isBlank = value => value === null || value === undefined || `${value}`.trim() === "";
-const byName = new Intl.Collator("en", { numeric: true }).compare;
-
-/**
- * Text like "5,27" is numbers with a decimal comma, if all values of the field can be. "1,234" could
- * also be a thousand, so at least one value must have a comma that is not followed by three digits.
- */
-const readDecimalCommas = (values) => {
-  const present = values.filter(v => !isBlank(v)).map(v => `${v}`.trim());
-  const isDecimalComma = present.every(v => /^-?\d+(,\d+)?$/.test(v)) && present.some(v => /,(?!\d{3}$)/.test(v));
-  return isDecimalComma ? values.map(v => isBlank(v) ? null : Number(`${v}`.trim().replace(",", "."))) : values;
-};
-
-/** Is the field numbers, or text that divides the samples into groups? Otherwise it cannot be used. */
-const getFieldType = (values) => {
-  const present = values.filter(v => !isBlank(v));
-  const distinct = new Set(present.map(String)).size;
-  if (distinct < 2) {
-    return null;
-  }
-  if (present.every(v => typeof v === "number")) {
-    return "number";
-  }
-  return distinct <= MAX_GROUPS ? "groups" : null;
-};
 
 const quantile = (sorted, q) => {
   const position = (sorted.length - 1) * q;
@@ -126,7 +99,8 @@ const getChartOptions = ({ points, groups, measure, compareBy, selectedSample, o
   };
 };
 
-const Diversity = ({ datasetKey, samples, loading, selectedSample, onSampleClick }) => {
+/** fields are the metadata fields that can be used to compare, from getFields */
+const Diversity = ({ datasetKey, samples, fields: allFields, loading, selectedSample, onSampleClick }) => {
   const [diversity, setDiversity] = useState(null);
   const [failed, setFailed] = useState(false);
   const [measure, setMeasure] = useState("otuCount");
@@ -150,13 +124,11 @@ const Diversity = ({ datasetKey, samples, loading, selectedSample, onSampleClick
     return () => { current = false };
   }, [datasetKey]);
 
-  const fields = useMemo(() => Object.fromEntries(Object.entries(samples || {})
-    .filter(([field]) => !["id", READS].includes(field))
-    .map(([field, text]) => {
-      const values = readDecimalCommas(text);
-      return [field, { values, type: getFieldType(values) }];
-    })
-    .filter(([, { type }]) => type)), [samples]);
+  // A field with this name would be mixed up with the number of reads
+  const fields = useMemo(() => {
+    const { [READS]: _, ...others } = allFields;
+    return others;
+  }, [allFields]);
 
   const { options, missing } = useMemo(() => {
     if (!diversity || !samples?.id || !MEASURES[measure]) {
