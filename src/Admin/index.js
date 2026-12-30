@@ -18,6 +18,16 @@ import config from "../config";
 const { Title, Text, Paragraph } = Typography;
 const { Meta } = Card;
 
+const GBIF_UAT = "https://www.gbif-test.org";
+const GBIF_PROD = `https://www.gbif${config.env !== "prod" ? "-test" : ""}.org`;
+
+const getOccurrencesUrl = ({ gbif_prod_key, gbif_uat_key }) => {
+  if (gbif_prod_key) {
+    return `${GBIF_PROD}/occurrence/search?datasetKey=${gbif_prod_key}`;
+  }
+  return gbif_uat_key ? `${GBIF_UAT}/occurrence/search?datasetKey=${gbif_uat_key}` : null;
+};
+
 function Admin({user, setLoginFormVisible}) {
   const [datasets, setDatasets] = useState([]);
   const [userFilter, setUserFilter] = useState([])
@@ -225,7 +235,11 @@ function Admin({user, setLoginFormVisible}) {
                 key: "occurrence_count",
                 sorter: (a,b) => (a.occurrence_count < b.occurrence_count) ? 1 : ((b.occurrence_count < a.occurrence_count) ? -1 : 0),
 
-                render: (text, record) => numberFormatter.format(record?.occurrence_count)
+                render: (text, record) => {
+                  const url = record.occurrence_count > 0 && getOccurrencesUrl(record);
+                  const count = numberFormatter.format(record.occurrence_count);
+                  return url ? <a href={url} target="_blank" rel="noreferrer">{count}</a> : count;
+                }
 
             },
             {
@@ -237,7 +251,7 @@ function Admin({user, setLoginFormVisible}) {
                     {text: "Not published", value: false},
                 ],
                 onFilter: (value, record) => value ? !!record.gbif_uat_key : !record.gbif_uat_key,
-                render: (text, record) => !!text ? <Button type="link" href={`https://www.gbif-test.org/dataset/${text}`} target="_blank" rel="noreferrer" ><LuExternalLink /></Button> : ""
+                render: (text, record) => !!text ? <Button type="link" href={`${GBIF_UAT}/dataset/${text}`} target="_blank" rel="noreferrer" ><LuExternalLink /></Button> : ""
 
             },
             {
@@ -249,7 +263,7 @@ function Admin({user, setLoginFormVisible}) {
                   {text: "Not published", value: false},
               ],
               onFilter: (value, record) => value ? !!record.gbif_prod_key : !record.gbif_prod_key,
-              render: (text, record) => !!text ? <Button type="link" href={`https://www.gbif${config.env !== "prod" ? "-test" : ""}.org/dataset/${text}`} target="_blank" rel="noreferrer" ><LuExternalLink /></Button> : ""
+              render: (text, record) => !!text ? <Button type="link" href={`${GBIF_PROD}/dataset/${text}`} target="_blank" rel="noreferrer" ><LuExternalLink /></Button> : ""
 
           },
             {
