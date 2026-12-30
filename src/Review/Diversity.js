@@ -97,7 +97,7 @@ const getChartOptions = ({ points, groups, measure, compareBy, selectedSample, o
     point: { events: { click: e => onSampleClick(e.point.sample) } }
   });
   return {
-    chart: { zoomType: groups ? "y" : "xy", animation: false },
+    chart: { zoomType: groups ? "y" : "xy", animation: false, height: 500 },
     title: { text: "" },
     subtitle: { text: "Click to inspect a sample" },
     legend: { enabled: false },

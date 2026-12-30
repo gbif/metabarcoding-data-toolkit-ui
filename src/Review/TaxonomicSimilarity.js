@@ -37,7 +37,8 @@ const getChartOptions = (data, type, onSampleClick) => {
 
       chart: {
         type: 'scatter',
-        zoomType: 'xy'
+        zoomType: 'xy',
+        height: 500
       },
       title: {
           text: ""

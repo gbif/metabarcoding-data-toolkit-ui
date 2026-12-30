@@ -124,7 +124,8 @@ const TaxonomyBarplot = ({ dataset, onSampleClick, selectedSample, taxonomyDataM
         const options = {
             chart: {
                 type: 'column',
-                zoomType: 'x'
+                zoomType: 'x',
+                height: 500
 
             },
             title: {

@@ -28,7 +28,6 @@ var geojsonMarkerOptions = {
 /* import DrawTools from './DrawTools';
  */const css = {
   width: '100%',
-  height: '400px',
   overflow: 'hidden',
   position: 'relative',
   marginBottom: '24px'
@@ -41,6 +40,14 @@ const MapContent = ({ geoJson, onFeatureClick, selectedSample, setError, geoJson
   const geoJsonRef = useRef();
   const markerRef = useRef()
   const [lastSelected, setLastSelected] = useState(selectedSample)
+
+  // Leaflet only notices when the window changes size, not when the map does
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map])
+
   const onEachFeature = (feature, layer) => {
     if (feature.properties) {
       layer.bindPopup(`Sample ${feature.properties.id}`)
@@ -130,7 +137,7 @@ const MapContent = ({ geoJson, onFeatureClick, selectedSample, setError, geoJson
   return <></>
 }
 
-const LeafletMap = ({ geoJson, onFeatureClick, selectedSample , geoJsonFilter}) => {
+const LeafletMap = ({ geoJson, onFeatureClick, selectedSample , geoJsonFilter, height = 400, spaceBelow = 50}) => {
   const [extent, setExtent] = useState([])
   const [error, setError] = useState(null)
 
@@ -149,11 +156,11 @@ useEffect(()=> {
 
 
   return  <>{error && <Alert type="error" message={error} style={{marginBottom: "10px"}} onClose={() => setError(null)} closable/>}
-  <div style={{ minWidth: "300px", height: "450px" }}>
+  <div style={{ minWidth: "300px", height: `${height + spaceBelow}px` }}>
                     
 
     {extent.length > 0 &&
-      <MapContainer  style={css} center={[0, 0]} zoom={1} maxZoom={18} scrollWheelZoom={false} whenReady={e => {
+      <MapContainer  style={{...css, height: `${height}px`}} center={[0, 0]} zoom={1} maxZoom={18} scrollWheelZoom={false} whenReady={e => {
         /* mapRef = e.target; */
         try {
           e.target.flyToBounds([

@@ -4,7 +4,8 @@ import config from "../config";
 import axios from "axios"
 import Layout from "../Layout/Layout";
 import PageContent from "../Layout/PageContent";
-import { Button, Row, Col, Typography, Descriptions, Tabs, Select, Table } from "antd";
+import { Button, Row, Col, Typography, Descriptions, Tabs, Select, Table, Tooltip } from "antd";
+import { ArrowsAltOutlined, ShrinkOutlined } from "@ant-design/icons";
 import TaxonomyChart from "./TaxonomyChart";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 
@@ -60,6 +61,8 @@ const DataBrowser = ({ dataset }) => {
     const [metrics, setMetrics] = useState({})
     const [geoJsonFilter, setGeoJsonFilter] = useState(null)
     const [sampleDataTypes, setSampleDataTypes] = useState(null)
+    // the plots take the full row, with the map and the sample below them
+    const [expanded, setExpanded] = useState(false)
     let [searchParams, setSearchParams] = useSearchParams();
 
 
@@ -292,24 +295,28 @@ const geoJsonFilterFn = (geoJsonFeature) => {
         
     }
  }
+    const expandLabel = expanded ? "Show the map next to the plots" : "Use the full width for the plots"
+    const expandButton = <Tooltip title={expandLabel}>
+        <Button type="text" aria-label={expandLabel} icon={expanded ? <ShrinkOutlined /> : <ArrowsAltOutlined />} onClick={() => setExpanded(!expanded)} />
+    </Tooltip>
     return (
 
-        <Row>
-            <Col span={12}> {geoJson && <LeafletMap geoJson={geoJson} onFeatureClick={setSelectedSample} selectedSample={selectedSample} geoJsonFilter={geoJsonFilterFn}/>}
-                <Tabs defaultActiveKey="1" onChange={activeKey => {
+        <Row gutter={[24, 24]}>
+            <Col xs={24} lg={expanded ? 24 : 15}>
+                <Tabs defaultActiveKey="1" tabBarExtraContent={expandButton} onChange={activeKey => {
                     if(['1', '2', '5'].includes(activeKey)){
                         setGeoJsonFilter(null)
                     }
                 }  } items={[
                     {
                         key: '1',
-                        label: `Taxonomy barplot`,
+                        label: 'Barplot',
                         children: <TaxonomyBarplot onSampleClick={setSelectedSample} selectedSample={selectedSample} taxonomyBySampleDataMap={taxonomyBySampleDataMap} taxonomyDataMap={taxonomyDataMap} /* taxonomyData={taxonomyData} */ taxonomyLoading={taxonomyLoading} unavailableMessage={taxonomyUnavailable}/>,
                     },
 
                     {
                         key: '2',
-                        label: `PCoA/MDS plot`,
+                        label: 'Ordination',
                         children: <TaxonomicSimilarity 
                                         datasetKey={dataset?.id} 
                                         sampleHeaders={(sampleDataTypes || []).filter(e => e.type.startsWith("<")).map(e => e.key) } loading={!samplesLoaded} jaccard={metrics?.jaccard} brayCurtis={metrics?.brayCurtis} sampleLabels={samples?.id} onSampleClick={setSelectedSample} selectedSample={selectedSample} />,
@@ -321,8 +328,8 @@ const geoJsonFilterFn = (geoJsonFeature) => {
                     },
                     {
                         key: '3',
-                        label: 'Most frequent OTUs',
-                        children: <>{metrics?.sampleCountPrOtu?.mostFrequent &&   <Table expandable={{expandedRowRender}} showHeader={false} pagination={false} dataSource={metrics?.sampleCountPrOtu?.mostFrequent}
+                        label: 'Frequent OTUs',
+                        children: <>{metrics?.sampleCountPrOtu?.mostFrequent && <Table title={() => 'The OTUs found in most samples'} expandable={{expandedRowRender}} showHeader={false} pagination={false} dataSource={metrics?.sampleCountPrOtu?.mostFrequent}
                         columns={[{title: 'OTU',
                         dataIndex: 'DNA_sequence',
                         key: 'DNA_sequence',
@@ -336,8 +343,8 @@ const geoJsonFilterFn = (geoJsonFeature) => {
                       },
                       {
                         key: '4',
-                        label: 'Least frequent non-singleton OTUs',
-                        children: <>{metrics?.sampleCountPrOtu?.leastFrequent &&   <Table expandable={{expandedRowRender}} showHeader={false} pagination={false} dataSource={metrics?.sampleCountPrOtu?.leastFrequent}
+                        label: 'Rare OTUs',
+                        children: <>{metrics?.sampleCountPrOtu?.leastFrequent && <Table title={() => 'The OTUs found in fewest samples, leaving out those found in only one'} expandable={{expandedRowRender}} showHeader={false} pagination={false} dataSource={metrics?.sampleCountPrOtu?.leastFrequent}
                         columns={[{title: 'OTU',
                         dataIndex: 'DNA_sequence',
                         key: 'DNA_sequence',
@@ -353,31 +360,34 @@ const geoJsonFilterFn = (geoJsonFeature) => {
                 ]} />
 
             </Col>
-            <Col span={12} style={{ paddingLeft: "16px" }}>
-                {!isNaN(samplIdToArrayIndex.get((selectedSample || "").toString())) && <Tabs 
-                    tabBarExtraContent={<Select options={Object.keys(taxonomyBySampleDataMap).map(s => ({value: s, label: s}))} value={selectedSample} onChange={setSelectedSample} />} defaultActiveKey="1" items={[
+            <Col xs={24} lg={expanded ? 24 : 9}>
+                <Row gutter={24}>
+                    <Col span={expanded ? 12 : 24}>
+                        {geoJson && <LeafletMap height={300} spaceBelow={16} geoJson={geoJson} onFeatureClick={setSelectedSample} selectedSample={selectedSample} geoJsonFilter={geoJsonFilterFn}/>}
+                    </Col>
+                    <Col span={expanded ? 12 : 24}>
+                        {!isNaN(samplIdToArrayIndex.get((selectedSample || "").toString())) ? <Tabs 
+                    tabBarExtraContent={<Select showSearch style={{ width: 130 }} options={Object.keys(taxonomyBySampleDataMap).map(s => ({value: s, label: s}))} value={selectedSample} onChange={setSelectedSample} />} defaultActiveKey="1" items={[
 
                     {
                         key: '1',
-                        label: `Taxonomic composition`,
+                        label: 'Composition',
                         children: <TaxonomyChart topTaxa={topTaxa} sampleIndex={samplIdToArrayIndex.get((selectedSample || "").toString())} selectedSample={selectedSample} />,
                     },
                     {
                         key: '2',
-                        label: `Sample metadata`,
-                        children: <Descriptions column={2} title={`Sample: ${selectedSample}`}>
+                        label: 'Metadata',
+                        children: <div style={{ maxHeight: 400, overflowY: "auto" }}><Descriptions size="small" column={expanded ? 2 : 1} title={`Sample: ${selectedSample}`}>
                             {Object.keys(samples).map(key => <Descriptions.Item key={key} label={key}>{samples[key][samplIdToArrayIndex.get((selectedSample || "").toString())]}</Descriptions.Item>)}
 
-                        </Descriptions>,
+                        </Descriptions></div>,
                     },
-                ]} />}
-
+                ]} />
+                        : <Typography.Text type="secondary">Click a sample in a plot or on the map to see its composition and metadata.</Typography.Text>}
+                    </Col>
+                </Row>
             </Col>
-
         </Row>
-
-
-
     );
 }
 
