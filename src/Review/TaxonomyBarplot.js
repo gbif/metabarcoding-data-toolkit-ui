@@ -221,7 +221,6 @@ const TaxonomyBarplot = ({ datasetKey, sampleIds, onSampleClick, selectedSample,
             chart: {
                 type: 'column',
                 zoomType: 'x',
-                height: 500,
                 events: {
                     // Zooming in is showing fewer samples, as the bars may have to be split
                     selection: (e) => {
