@@ -206,7 +206,8 @@ const TaxonomyChart = ({loading, onSampleClick, selectedSample, sampleLabels, ja
               onChange={setIndexType}
               options={[{ value: "jaccard", label: "Jaccard" }, { value: "bray-curtis", label: "Bray-Curtis" }]}
             />
-            <Help title="Distance metric" content={<ul>
+            {/* Without a width of its own, the popover flickers when there is little room to the right */}
+            <Help title="Distance metric" content={<ul style={{ boxSizing: "border-box", width: "min(400px, calc(100vw - 48px))" }}>
               <li>The <a href="https://en.wikipedia.org/wiki/Jaccard_index" target="_blank">Jaccard index</a> is purely presence/absence based and does not take abundance into account.</li>
               <li><a href="https://en.wikipedia.org/wiki/Bray%E2%80%93Curtis_dissimilarity" target="_blank">Bray-Curtis dissimilarity</a> integrates information about species abundance. This plot is based on relative abundances. To adjust influence of high numbers, the fourth root of each value is used: <Text code>(readCount / totalReadCountInSample * 100) ^0.25</Text></li>
             </ul>}/>
