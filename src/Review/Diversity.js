@@ -194,38 +194,37 @@ const Diversity = ({ datasetKey, samples, loading, selectedSample, onSampleClick
     return <Row justify="center" style={{ padding: "48px" }}><Spin size="large" /></Row>;
   }
   return <>
-    <Flex wrap="wrap" align="center" justify="space-between" gap="8px 16px">
-      {measure !== RAREFACTION && <Flex align="center" gap={8} style={{ flex: "1 1 200px", maxWidth: 400 }}>
-        <span style={{ whiteSpace: "nowrap" }}>Compare by:</span>
-        <Select
-          showSearch
-          value={measure === ACCUMULATION ? groupBy || READS : compareBy}
-          onChange={setCompareBy}
-          style={{ flex: 1, minWidth: 0 }}
-          options={compareByOptions}
-        />
-      </Flex>}
-      <Flex align="center" gap={8} style={{ marginLeft: "auto" }}>
-        <Segmented
-          value={measure}
-          onChange={setMeasure}
-          options={[
-            ...Object.entries(MEASURES).map(([value, { label }]) => ({ value, label })),
-            { value: RAREFACTION, label: "Rarefaction" },
-            { value: ACCUMULATION, label: "Accumulation" }
-          ]}
-        />
-        {/* Without a width of its own, the popover flickers when there is little room to the right */}
-        <Help title="Diversity of the samples" content={<ul style={{ boxSizing: "border-box", width: "min(400px, calc(100vw - 48px))" }}>
-          <li><b>OTU richness</b> is the number of OTUs/ASVs in a sample. It usually increases with the number of reads, so samples with very different read counts are hard to compare.</li>
-          <li><b>Shannon</b> (<a href="https://en.wikipedia.org/wiki/Diversity_index#Shannon_index" target="_blank" rel="noreferrer">Shannon index</a>, natural logarithm) also takes into account how evenly the reads are distributed. Reads do not directly reflect how much there is of a species.</li>
-          <li><b>Rarefaction</b> (<a href="https://en.wikipedia.org/wiki/Rarefaction_(ecology)" target="_blank" rel="noreferrer">rarefaction curves</a>) shows how many OTUs to expect in a sample if it had fewer reads. A curve that flattens out means that more reads would probably not have found many more OTUs. If OTUs with a single read were removed from the data, the curves flatten out too early.</li>
-          <li><b>Accumulation</b> (<a href="https://en.wikipedia.org/wiki/Species_discovery_curve" target="_blank" rel="noreferrer">species accumulation curve</a>) shows how many OTUs to expect in total in fewer of the samples. A curve that flattens out means that more samples like these would probably not add many new OTUs. It often keeps rising, as rare OTUs and sequencing errors keep adding new ones. Only text fields can be used to compare.</li>
-          <li>Fields with numbers are shown as points, and fields with text as boxes: the median, the middle half of the samples, and whiskers to the last sample within 1.5 times the height of the box. Groups with fewer than {MIN_SAMPLES_FOR_BOX} samples have no box.</li>
-          <li>Text fields with more than {MAX_GROUPS} different values, and fields with the same value for all samples, cannot be selected.</li>
-        </ul>} />
-      </Flex>
+    {/* The measures have their own row, so they stay in place when the field is hidden */}
+    <Flex align="center" gap={8}>
+      <Segmented
+        value={measure}
+        onChange={setMeasure}
+        options={[
+          ...Object.entries(MEASURES).map(([value, { label }]) => ({ value, label })),
+          { value: RAREFACTION, label: "Rarefaction" },
+          { value: ACCUMULATION, label: "Accumulation" }
+        ]}
+      />
+      {/* Without a width of its own, the popover flickers when there is little room to the right */}
+      <Help title="Diversity of the samples" content={<ul style={{ boxSizing: "border-box", width: "min(400px, calc(100vw - 48px))" }}>
+        <li><b>OTU richness</b> is the number of OTUs/ASVs in a sample. It usually increases with the number of reads, so samples with very different read counts are hard to compare.</li>
+        <li><b>Shannon</b> (<a href="https://en.wikipedia.org/wiki/Diversity_index#Shannon_index" target="_blank" rel="noreferrer">Shannon index</a>, natural logarithm) also takes into account how evenly the reads are distributed. Reads do not directly reflect how much there is of a species.</li>
+        <li><b>Rarefaction</b> (<a href="https://en.wikipedia.org/wiki/Rarefaction_(ecology)" target="_blank" rel="noreferrer">rarefaction curves</a>) shows how many OTUs to expect in a sample if it had fewer reads. A curve that flattens out means that more reads would probably not have found many more OTUs. If OTUs with a single read were removed from the data, the curves flatten out too early.</li>
+        <li><b>Accumulation</b> (<a href="https://en.wikipedia.org/wiki/Species_discovery_curve" target="_blank" rel="noreferrer">species accumulation curve</a>) shows how many OTUs to expect in total in fewer of the samples. A curve that flattens out means that more samples like these would probably not add many new OTUs. It often keeps rising, as rare OTUs and sequencing errors keep adding new ones. Only text fields can be used to compare.</li>
+        <li>Fields with numbers are shown as points, and fields with text as boxes: the median, the middle half of the samples, and whiskers to the last sample within 1.5 times the height of the box. Groups with fewer than {MIN_SAMPLES_FOR_BOX} samples have no box.</li>
+        <li>Text fields with more than {MAX_GROUPS} different values, and fields with the same value for all samples, cannot be selected.</li>
+      </ul>} />
     </Flex>
+    {measure !== RAREFACTION && <Flex align="center" gap={8} style={{ maxWidth: 400, marginTop: "8px" }}>
+      <span style={{ whiteSpace: "nowrap" }}>Compare by:</span>
+      <Select
+        showSearch
+        value={measure === ACCUMULATION ? groupBy || READS : compareBy}
+        onChange={setCompareBy}
+        style={{ flex: 1, minWidth: 0 }}
+        options={compareByOptions}
+      />
+    </Flex>}
     {measure === RAREFACTION && <Rarefaction datasetKey={datasetKey} sampleIds={samples.id} selectedSample={selectedSample} onSampleClick={onSampleClick} />}
     {measure === ACCUMULATION && <Accumulation datasetKey={datasetKey} groupBy={groupBy} />}
     {/* A new chart for each field, as Highcharts keeps settings from the last one */}
