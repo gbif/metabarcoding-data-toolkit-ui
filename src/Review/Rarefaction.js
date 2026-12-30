@@ -13,7 +13,7 @@ const CURVE = { color: "rgba(44, 123, 182, 0.5)", lineWidth: 1, zIndex: 1 };
 const SELECTED_CURVE = { color: "#d4380d", lineWidth: 3, zIndex: 2 };
 
 const getChartOptions = ({ curves, sampleIds, selectedIndex, onSampleClick }) => ({
-  chart: { type: "line", zoomType: "xy", animation: false },
+  chart: { type: "line", zoomType: "xy", animation: false, height: 500 },
   title: { text: "" },
   subtitle: { text: "Click to inspect a sample" },
   legend: { enabled: false },
