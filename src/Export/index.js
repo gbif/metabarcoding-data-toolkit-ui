@@ -200,7 +200,7 @@ const Export = ({ setDataset, dataset, setLoginFormVisible, user }) => {
 
     setRegistering(true)
     try {
-      message.info("Registering dataset in GBIF-UAT (Test environment)");
+      message.info("Registering dataset in GBIF TEST");
 
       const registerRes = await axiosWithAuth.post(`${config.backend}/dataset/${key}/register-in-gbif-uat`);
       // Legacy: the key was just called gbifDatasetKey before

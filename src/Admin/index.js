@@ -243,7 +243,7 @@ function Admin({user, setLoginFormVisible}) {
 
             },
             {
-                title: "GBIF UAT",
+                title: "GBIF TEST",
                 dataIndex: "gbif_uat_key",
                 key: "gbif_uat_key",
                 filters: [
