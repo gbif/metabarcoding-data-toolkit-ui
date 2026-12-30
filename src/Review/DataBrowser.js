@@ -4,7 +4,7 @@ import config from "../config";
 import axios from "axios"
 import Layout from "../Layout/Layout";
 import PageContent from "../Layout/PageContent";
-import { Button, Row, Col, Typography, Descriptions, Tabs, Select, Table } from "antd";
+import { Button, Row, Col, Typography, Descriptions, Tabs, Select } from "antd";
 import TaxonomyChart from "./TaxonomyChart";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 
@@ -12,27 +12,12 @@ import LeafletMap from "./Map";
 import TaxonomicSimilarity from "./TaxonomicSimilarity"
 import TaxonomyBarplot, { NOT_CLASSIFIED } from "./TaxonomyBarplot";
 import Diversity from "./Diversity";
+import OtuTable from "./OtuTable";
 import _ from "lodash"
 import { getPromiseState } from "../Util/promises"
 import withContext from "../Components/hoc/withContext";
-import DnaSequence from "../Components/DnaSequence";
-import {dateFormatter, numberFormatter} from '../Util/formatters'
 
 
-
-const formatTaxonomy =  (record, truncate = true) => {
-    const taxa = ['kingdom', 'phylum', 'class', 'order', 'family', 'genus', 'scientificName'].filter(rank => !!record[rank]).map(rank => record[rank])
-    if(taxa.length > 5 && truncate){
-        return `${taxa[0]}; ${taxa[1]};...${taxa[taxa.length-3]}; ${taxa[taxa.length-2]}; ${taxa[taxa.length-1]}`
-    } else {
-        return taxa.join("; ")
-    }
-};
-
-const expandedRowRender = (record) => <>
-<Row><Col style={{marginLeft: "48px"}}>{">"}{record?.id} | {formatTaxonomy(record, false)}</Col></Row>
-<Row><Col style={{marginLeft: "48px"}}><DnaSequence sequence={record?.DNA_sequence} /></Col></Row>
- </>
 
 const DataBrowser = ({ dataset }) => {
 
@@ -312,35 +297,9 @@ const geoJsonFilterFn = (geoJsonFeature) => {
                     },
                     {
                         key: '3',
-                        label: 'Most frequent OTUs',
-                        children: <>{metrics?.sampleCountPrOtu?.mostFrequent &&   <Table expandable={{expandedRowRender}} showHeader={false} pagination={false} dataSource={metrics?.sampleCountPrOtu?.mostFrequent}
-                        columns={[{title: 'OTU',
-                        dataIndex: 'DNA_sequence',
-                        key: 'DNA_sequence',
-                        render: (text, record) => formatTaxonomy(record)}, 
-                        {
-                            title: 'value',
-                            dataIndex: 'value',
-                            key: 'value'
-                        }, 
-                    {title: "Count", dataIndex: "val", key: "val", render: (text, record) => <Button type="link" onClick={() => getGeoJsonFilter(record.key)}>{`In ${numberFormatter.format(text)}/${numberFormatter.format(dataset?.summary?.sampleCount)} samples`}</Button>}]} />}</> ,
-                      },
-                      {
-                        key: '4',
-                        label: 'Least frequent non-singleton OTUs',
-                        children: <>{metrics?.sampleCountPrOtu?.leastFrequent &&   <Table expandable={{expandedRowRender}} showHeader={false} pagination={false} dataSource={metrics?.sampleCountPrOtu?.leastFrequent}
-                        columns={[{title: 'OTU',
-                        dataIndex: 'DNA_sequence',
-                        key: 'DNA_sequence',
-                        render: (text, record) => formatTaxonomy(record)}, 
-                        {
-                            title: 'value',
-                            dataIndex: 'value',
-                            key: 'value'
-                        }, 
-                    {title: "Count", dataIndex: "val", key: "val", render: (text, record) => <Button type="link" onClick={() => getGeoJsonFilter(record.key)}>{`In ${numberFormatter.format(text)}/${numberFormatter.format(dataset?.summary?.sampleCount)} samples`}</Button>}]} />}</> ,
-                      }
-
+                        label: 'OTUs',
+                        children: <OtuTable sampleCountPrOtu={metrics?.sampleCountPrOtu} sampleCount={dataset?.summary?.sampleCount} onShowSamples={key => key === null ? setGeoJsonFilter(null) : getGeoJsonFilter(key)} />,
+                    }
                 ]} />
 
             </Col>
