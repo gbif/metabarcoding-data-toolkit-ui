@@ -158,7 +158,7 @@ const TaxonomyChart = ({loading, onSampleClick, selectedSample, sampleLabels, ja
  const getSampleMetadataColumn = async (column) => {
     try {
       
-      const data = await axios.get(`${config.backend}/dataset/${datasetKey}/data/sample/metadata/${column}`);
+      const data = await axios.get(`${config.backend}/dataset/${datasetKey}/data/sample/metadata/${encodeURIComponent(column)}`);
 
       setColorByData(data?.data)
     } catch (error) {
