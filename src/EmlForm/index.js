@@ -9,9 +9,9 @@ const EmlForm = () => {
     // tab rail can show where the user needs to go
     const [missingBySection, setMissingBySection] = useState({})
 
-    return <Row><Col span={4} >
+    return <Row wrap={false}><Col flex="none">
     <SectionTabs onChange={setSection} activeKey={section} missingBySection={missingBySection} />
-    </Col><Col span={20} style={{paddingLeft: "10px"}}>
+    </Col><Col flex="auto">
         <Form section={section} setSection={setSection} onMissingChange={setMissingBySection} />
     </Col></Row>
 }
