@@ -11,7 +11,7 @@ import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 
 import LeafletMap from "./Map";
 import TaxonomicSimilarity from "./TaxonomicSimilarity"
-import TaxonomyBarplot, { NOT_CLASSIFIED } from "./TaxonomyBarplot";
+import TaxonomyBarplot from "./TaxonomyBarplot";
 import Diversity from "./Diversity";
 import OtuTable from "./OtuTable";
 import _ from "lodash"
@@ -19,6 +19,9 @@ import { getPromiseState } from "../Util/promises"
 import withContext from "../Components/hoc/withContext";
 
 
+
+// When they could not be loaded, as opposed to not yet
+const NO_SAMPLES = [];
 
 const DataBrowser = ({ dataset }) => {
 
@@ -31,11 +34,6 @@ const DataBrowser = ({ dataset }) => {
     const [selectedSample, setSelectedSample] = useState(null)
    // const [ordination, setOrdination] = useState(null)
   //  const [ordinationPromise, setOrdinationPromise] = useState(Promise.resolve())
-    const [taxonomyData, setTaxonomyData] = useState(null)
-    const [taxonomyBySampleDataMap, setTaxonomyBySampleDataMap] = useState({})
-    const [taxonomyDataMap, setTaxonomyDataMap] = useState(null)
-    const [taxonomyLoading, setTaxonomyLoading] = useState(false)
-    const [taxonomyUnavailable, setTaxonomyUnavailable] = useState(null)
     // "the request finished", success or failure. The shared `loading` below is set by both
     // the geojson and the sample fetch, so either can clear it while the other is in flight -
     // which is not a signal a chart can use to decide it has waited long enough.
@@ -61,10 +59,10 @@ const DataBrowser = ({ dataset }) => {
             getGeoJson(dataset?.id)
             setSamples({})
             setSamplesLoaded(false)
-            setTaxonomyUnavailable(null)
+            setTopTaxa(null)
 
             getSampleData(dataset?.id)
-            getTaxonomyData(dataset?.id)
+            getTopTaxa(dataset?.id)
             getSampleDataTypes(dataset?.id)
             if(dataset?.metrics){
                 setMetrics(dataset?.metrics)
@@ -101,12 +99,6 @@ const DataBrowser = ({ dataset }) => {
             //searchParams.set("eventID", selectedSample)
         }
     }, [selectedSample])
-
-    useEffect(()=>{
-        if(taxonomyDataMap){
-            getDatasetToptaxa()
-        }
-    },[taxonomyDataMap])
 
     const getGeoJson = async (key) => {
         try {
@@ -165,86 +157,14 @@ const DataBrowser = ({ dataset }) => {
         }
     }
 
-    const getTaxonomyData = async (key) => {
+    // The most common taxa of the whole dataset, for the colors in the chart of a sample
+    const getTopTaxa = async (key) => {
         try {
-            setTaxonomyLoading(true)
-            const res = await axios.get(`${config.backend}/dataset/${key}/data/taxonomy`)
-            setTaxonomyData(res?.data)
-            prepareTaxonomyData(res?.data)
-            setTaxonomyLoading(false)
-
-        } catch (error) {
-            // 413 is the backend refusing on size (metrics/index.js CARDINALITY_LIMIT), not a
-            // failure - say so, rather than leaving the chart to guess
-            setTaxonomyUnavailable(error?.response?.status === 413
-                ? "This dataset is too large for the taxonomy chart to be generated"
-                : "The taxonomy data could not be loaded")
-            setTaxonomyLoading(false)
-
-        }
-    }
-
-    const prepareTaxonomyData = (samples) => {
-        // We may want to use a web worker here:
-        try {
-            const dataMap = {
-                'kingdom':{},
-                 'phylum': {},
-                  'class': {},
-                   'order': {},
-                    'family': {},
-                     'genus' : {}
-            };
-            const dataBySampleMap = {};
-            samples.forEach(sample => {
-                sample.taxonomy.forEach(row => {
-                    ['kingdom', 'phylum', 'class', 'order', 'family', 'genus'].forEach(rank => {
-                        if (!dataBySampleMap[sample?.id]) {
-                            dataBySampleMap[sample?.id] = {
-                                'kingdom':{},
-                                 'phylum': {},
-                                  'class': {},
-                                   'order': {},
-                                    'family': {},
-                                     'genus' : {}
-                            }
-                        }
-                        const taxon = row?.[rank] || NOT_CLASSIFIED;
-                        [dataMap[rank], dataBySampleMap[sample?.id][rank]].forEach(map => {
-                            if (!map[taxon]) {
-                                map[taxon] = { value: 0, readCount: 0 }
-                            }
-                            map[taxon].value += row.value
-                            map[taxon].readCount += row.readCount
-                        })
-                    })
-                    
-                })
-            });
-            setTaxonomyDataMap(dataMap)
-            setTaxonomyBySampleDataMap(dataBySampleMap)
-
+            const res = await axios.get(`${config.backend}/dataset/${key}/data/taxonomy/top`)
+            setTopTaxa(['kingdom', 'phylum', 'class', 'order'].map(rank => res.data[rank]))
         } catch (error) {
             console.log(error)
         }
-    }
-
-    const getDatasetToptaxa = () => {
-       const topTenTaxaInHigherRanks = ['kingdom', 'phylum', 'class', 'order'].map(rank => {
-            const dataMap = taxonomyDataMap[rank]
-           
-            if(rank === "kingdom"){
-                console.log(Object.keys(dataMap))
-            }
-            const sortedData = Object.keys(dataMap).filter(key => key !== NOT_CLASSIFIED).map(key => {
-               return { name: key, value: dataMap[key].value}
-            }).sort((a, b) => b.value - a.value);
-            const topTaxa = sortedData.slice(0, 10).map(e => e.name);
-            return topTaxa;
-        })
-        
-        setTopTaxa(topTenTaxaInHigherRanks)
-
     }
 
 /*     const getMetrics = async (id) => {
@@ -287,7 +207,7 @@ const geoJsonFilterFn = (geoJsonFeature) => {
                     {
                         key: '1',
                         label: 'Barplot',
-                        children: <TaxonomyBarplot onSampleClick={setSelectedSample} selectedSample={selectedSample} taxonomyBySampleDataMap={taxonomyBySampleDataMap} taxonomyDataMap={taxonomyDataMap} /* taxonomyData={taxonomyData} */ taxonomyLoading={taxonomyLoading} unavailableMessage={taxonomyUnavailable}/>,
+                        children: <TaxonomyBarplot datasetKey={dataset?.id} sampleIds={samples?.id || (samplesLoaded ? NO_SAMPLES : null)} onSampleClick={setSelectedSample} selectedSample={selectedSample} />,
                     },
 
                     {
@@ -317,7 +237,7 @@ const geoJsonFilterFn = (geoJsonFeature) => {
                     </Col>
                     <Col span={expanded ? 12 : 24}>
                         {!isNaN(samplIdToArrayIndex.get((selectedSample || "").toString())) ? <Tabs 
-                    tabBarExtraContent={<Select showSearch style={{ width: 130 }} options={Object.keys(taxonomyBySampleDataMap).map(s => ({value: s, label: s}))} value={selectedSample} onChange={setSelectedSample} />} defaultActiveKey="1" items={[
+                    tabBarExtraContent={<Select showSearch style={{ width: 130 }} options={(samples?.id || []).map(s => ({value: `${s}`, label: `${s}`}))} value={selectedSample} onChange={setSelectedSample} />} defaultActiveKey="1" items={[
 
                     {
                         key: '1',
