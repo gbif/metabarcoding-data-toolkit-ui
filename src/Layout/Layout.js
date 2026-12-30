@@ -18,7 +18,8 @@ const AppLayout = ({ children, setDataset, user }) => {
 
   const header = <Header>
   <Row>
-    <Col  onClick={() => navigate("/")} span={1} style={{ padding: "4px" , cursor: "pointer"}} >
+    {/* Moved by the padding and the empty space in the icon, so the leaf is aligned with the page content */}
+    <Col  onClick={() => navigate("/")} span={1} style={{ padding: "4px" , cursor: "pointer", left: "-7px"}} >
       <Logo />
     </Col>
     <Col  style={{ padding: "16px" }}><Button style={{padding: "0px"}} onClick={() => navigate("/")} type={"link"}><Title level={4} style={{color: "white"}}>Metabarcoding Data Toolkit</Title> </Button> </Col> 
