@@ -1,5 +1,5 @@
  import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Row, Col, Spin, Select, Typography, Empty } from "antd";
+import { Row, Col, Spin, Select, Typography, Empty, Flex, Segmented } from "antd";
 import Highcharts, { setOptions } from "highcharts";
 import HC_exporting from "highcharts/modules/exporting";
 import HC_sunburst from "highcharts/modules/sunburst";
@@ -125,6 +125,9 @@ const TaxonomyChart = ({loading, onSampleClick, selectedSample, sampleLabels, ja
   const jaccardOptions = useMemo(() => !(jaccard && sampleLabels) ? null : getChartOptions(jaccard.map((e,i) => colorByData ? {...e, colorValue: toColorValue(colorByData?.[i])} : e), "jaccard" , onSampleClick), [jaccard, sampleLabels, colorByData]);
   const brayCurtisOptions = useMemo(() => !(brayCurtis && sampleLabels) ? null : getChartOptions(brayCurtis.map((e,i) => colorByData ? {...e, colorValue: toColorValue(colorByData?.[i])} : e), "bray-curtis" , onSampleClick), [brayCurtis, sampleLabels, colorByData]);
 
+   // Highcharts keeps the old colorValue of a point when an update leaves it out, so a new chart is
+   // needed to remove the colors
+   const chartKey = colorByData ? 'colored' : 'plain'
    const chartRef = useRef()
    useEffect(() => {
     if(!!colorBy){
@@ -138,7 +141,7 @@ const TaxonomyChart = ({loading, onSampleClick, selectedSample, sampleLabels, ja
     const chart = chartRef.current?.chart;
     
     if(selectedSample && chart){
-        if(typeof hoverPoint?.setState === 'function'){
+        if(hoverPoint?.series){ // gone when its chart was replaced
             hoverPoint.setState()
         }
 
@@ -186,25 +189,31 @@ const TaxonomyChart = ({loading, onSampleClick, selectedSample, sampleLabels, ja
         </Row>
       ) : (
         <>
-        <Row >
-        <Col style={{marginRight: "10px"}}>Color by:</Col>
-          <Col>
-            <Select value={colorBy} onChange={setColorBy} style={{width: 200}} options={(sampleHeaders || []).map(h => ({value: h, label: h}))}></Select>
-          </Col>
-          <Col flex="auto"></Col>
-         <Col style={{marginRight: "10px"}}>Choose distance metric:</Col>
-          <Col >
-            <Select style={{width: 200}} value={indexType} onChange={setIndexType}>
-              <Select.Option value={"jaccard"}>Jaccard index</Select.Option>
-              <Select.Option value={"bray-curtis"}>Bray-Curtis Dissimilarity</Select.Option>
-            </Select> <Help title="" content={<ul>
+        <Flex wrap="wrap" align="center" justify="space-between" gap="8px 16px">
+          <Flex align="center" gap={8} style={{ flex: "1 1 200px", maxWidth: 400 }}>
+            <span style={{ whiteSpace: "nowrap" }}>Color by:</span>
+            <Select
+              allowClear
+              value={colorBy}
+              onChange={setColorBy}
+              style={{ flex: 1, minWidth: 0 }}
+              options={(sampleHeaders || []).map(h => ({value: h, label: h}))}
+            />
+          </Flex>
+          <Flex align="center" gap={8}>
+            <Segmented
+              value={indexType}
+              onChange={setIndexType}
+              options={[{ value: "jaccard", label: "Jaccard" }, { value: "bray-curtis", label: "Bray-Curtis" }]}
+            />
+            <Help title="Distance metric" content={<ul>
               <li>The <a href="https://en.wikipedia.org/wiki/Jaccard_index" target="_blank">Jaccard index</a> is purely presence/absence based and does not take abundance into account.</li>
               <li><a href="https://en.wikipedia.org/wiki/Bray%E2%80%93Curtis_dissimilarity" target="_blank">Bray-Curtis dissimilarity</a> integrates information about species abundance. This plot is based on relative abundances. To adjust influence of high numbers, the fourth root of each value is used: <Text code>(readCount / totalReadCountInSample * 100) ^0.25</Text></li>
             </ul>}/>
-          </Col>
-        </Row>
-       {indexType === "jaccard" && <HighchartsReact ref={chartRef} highcharts={Highcharts} options={jaccardOptions} />} 
-       {indexType === "bray-curtis" && <HighchartsReact ref={chartRef} highcharts={Highcharts} options={brayCurtisOptions} />} 
+          </Flex>
+        </Flex>
+       {indexType === "jaccard" && <HighchartsReact key={chartKey} ref={chartRef} highcharts={Highcharts} options={jaccardOptions} />} 
+       {indexType === "bray-curtis" && <HighchartsReact key={chartKey} ref={chartRef} highcharts={Highcharts} options={brayCurtisOptions} />} 
 {/*         <HighchartsReact ref={chartRef} highcharts={Highcharts} options={brayCurtisOptions} />
  */}        </>
       );
