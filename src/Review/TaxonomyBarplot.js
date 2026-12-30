@@ -87,11 +87,13 @@ const TaxonomyBarplot = ({ dataset, onSampleClick, selectedSample, taxonomyDataM
             console.log(topTaxa)
             const series = [...topTaxa, 'Other taxa'].map(taxon => ({
                 name: taxon,
+                // There are 10 colors, so this one would get the same as the first taxon
+                ...(taxon === 'Other taxa' ? { color: '#bfbfbf' } : {}),
                 data: categories.map(sampleID => {
                     const sample = taxonomyBySampleDataMap[sampleID][rank];
                     return taxon !== 'Other taxa' ? 
                     ((byAbundance ? sample?.[taxon]?.readCount : sample?.[taxon]?.value )|| 0) 
-                    : Object.keys(sample).reduce((acc, cur) => (topTaxaSet.has(cur) ? acc : acc + (byAbundance ? sample?.[taxon]?.readCount : sample?.[taxon]?.value )), 0)
+                    : Object.keys(sample).reduce((acc, cur) => (topTaxaSet.has(cur) ? acc : acc + (byAbundance ? sample[cur].readCount : sample[cur].value)), 0)
                 }),
                 point: {
                     events: {
