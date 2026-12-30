@@ -90,7 +90,7 @@ const getChartOptions = (data, type, onSampleClick) => {
 
           name: "Sample",
          
-          turboThreshold: 5000,
+          turboThreshold: 0,
 
         
           point: {
