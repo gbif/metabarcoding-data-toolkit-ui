@@ -4,7 +4,7 @@ import axios from "axios"
 import { useNavigate, useLocation, useMatch } from "react-router-dom";
 import Layout from "../Layout/Layout";
 import PageContent from "../Layout/PageContent";
-import { Row, Col, Alert, Button, Progress, Timeline, Typography, Modal, message, notification } from "antd"
+import { Row, Col, Space, Alert, Button, Progress, Timeline, Typography, Modal, message, notification } from "antd"
 import { CheckCircleOutlined, ClockCircleOutlined, DownloadOutlined,  } from '@ant-design/icons';
 import config from "../config";
 import FilesAvailable from '../Components/FilesAvailable'
@@ -278,8 +278,9 @@ const Export = ({ setDataset, dataset, setLoginFormVisible, user }) => {
   return (
     <Layout><PageContent>
       {error && <Alert type="error" >{error}</Alert>}
-      <Row>
-        <Col span={6}>
+      <Row gutter={[32, 24]}>
+        {/* Wide enough for the longest button and its help icon */}
+        <Col flex="320px">
           {metadataIncomplete && <Alert
             style={{ marginBottom: "24px" }}
             type="warning"
@@ -290,12 +291,14 @@ const Export = ({ setDataset, dataset, setLoginFormVisible, user }) => {
               <Button type="link" style={{ paddingLeft: 0 }} onClick={() => navigate(`/dataset/${dataset?.id}/metadata`)}>Go to metadata</Button>
             </>}
           />}
-          <Button style={{ marginBottom: "24px" }} disabled={metadataIncomplete} onClick={() => processData(dataset?.id)} type="primary" >Create Darwin Core Archive</Button> 
-          <Help style={{marginLeft: '8px'}} title="Darwin Core" content={<>
+          <Space style={{ marginBottom: "24px" }}>
+          <Button disabled={metadataIncomplete} onClick={() => processData(dataset?.id)} type="primary" >Create Darwin Core Archive</Button> 
+          <Help title="Darwin Core" content={<>
           <div>This will create a Darwin Core Archive – the file archive that can be published to GBIF. The Darwin Core Standard (DwC) offers a stable, straightforward and flexible framework for compiling biodiversity data from varied and variable sources. The majority of the datasets shared through GBIF.org are published using the Darwin Core Archive format (DwC-A).
           </div>
                                   <a href="https://gcube.wiki.gcube-system.org/gcube/Darwin_Core_Terms" target="_blank" rel="noreferrer">More about Darwin Core Archives.</a>
                             </>}/>
+          </Space>
           {dataset?.dwc?.steps && dataset?.dwc?.steps?.length > 0 && <Timeline
             items={
               dataset?.dwc?.steps.map((s, idx) => ({
@@ -331,18 +334,19 @@ const Export = ({ setDataset, dataset, setLoginFormVisible, user }) => {
           {/* The data package is also built automatically after an archive, but only within the
               session where the archive button was clicked. Without this button a dataset whose
               archive was built through the API, or in an earlier visit, had no way to get one. */}
+          <Space style={{ marginBottom: "24px" }}>
           <Button
-            style={{ marginBottom: "24px" }}
             disabled={metadataIncomplete}
             loading={dwcdpLoading}
             onClick={() => createDwcDp(dataset?.id)}
             type="primary"
           >Create Darwin Core Data Package</Button>
-          <Help style={{marginLeft: '8px'}} title="Darwin Core Data Package" content={<>
+          <Help title="Darwin Core Data Package" content={<>
           <div>This will create a Darwin Core Data Package (DwC-DP) - the newer GBIF publishing format, written both as tab-delimited text and as Parquet. It is built from the processed data, so it does not require a Darwin Core Archive first.
           </div>
           </>}/>
-{dataset?.dwcdp?.steps && dataset?.dwcdp?.steps?.length > 0 && <Timeline
+          </Space>
+          {dataset?.dwcdp?.steps && dataset?.dwcdp?.steps?.length > 0 && <Timeline
             items={
               dataset?.dwcdp?.steps.map((s, idx) => ({
                 dot: s.status === "finished" ? <CheckCircleOutlined /> : s.status === "pending" ? <ClockCircleOutlined /> : null,
@@ -371,15 +375,10 @@ const Export = ({ setDataset, dataset, setLoginFormVisible, user }) => {
             }
           />}
         </Col>
-        {dataset?.filesAvailable && dataset?.filesAvailable.length > 0 && <Col span={6}>
-                        <FilesAvailable dataset={dataset}/>
-                    </Col>}
-        <Col flex="auto" style={{ paddingLeft: "16px" }}>
-          {/* Sits here rather than above the archive steps so it reads next to the
-              dwc-dp.zip / dwc-dp.parquet.zip rows it is actually about - the top offset
-              drops it down past the biom and archive entries to line up with those two. */}
+        <Col flex="1 1 240px">
+          {dataset?.filesAvailable?.length > 0 && <FilesAvailable dataset={dataset}/>}
           {dwcdpIsLegacy && <Alert
-            style={{ marginTop: "360px", maxWidth: "420px" }}
+            style={{ marginTop: "16px", maxWidth: "400px" }}
             type="info"
             showIcon
             message="This data package uses an older DwC-DP schema"
@@ -405,8 +404,8 @@ const Export = ({ setDataset, dataset, setLoginFormVisible, user }) => {
                        >
                          Proceed
                        </Button></Row> }
-          <Row><Button  style={{marginTop: "10px"}} loading={registering}  disabled={ registering || !finished || metadataIncomplete } onClick={() => registerData(dataset?.id) } >TEST publication</Button><Help style={{marginLeft: "8px"}} title="Publishing" content={<Text>You can "publish" your Darwin Core Archive to the GBIF test environment. In TEST, the data will be indexed and processed almost exactly as on GBIF.org, and it allows you to verify that the data looks as you expect and is being indexed correctly. The indexing takes some time, and not all elements are added immediately (e.g. the map of the samples).</Text>} /></Row>
-          <Row><Button style={{marginTop: "10px"}} loading={validating} disabled={!hasDWC} onClick={() => validateDWCa(dataset?.id)} >Validate DWC archive</Button><Help style={{marginLeft: "8px", marginTop: "10px"}} title="Publishing" content={<Text>You can validate the Darwin Core Archive using the GBIF data validator. The GBIF data validator is a service that allows anyone with a GBIF-relevant dataset to receive a report on the syntactical correctness and the validity of the content contained within the dataset. By submitting a dataset to the validator, you can go through the validation and interpretation procedures usually associated with publishing in GBIF and quickly determine potential issues in data - without having to publish it.</Text>} /></Row>
+          <Row><Space style={{marginTop: "10px"}}><Button loading={registering}  disabled={ registering || !finished || metadataIncomplete } onClick={() => registerData(dataset?.id) } >TEST publication</Button><Help title="Publishing" content={<Text>You can "publish" your Darwin Core Archive to the GBIF test environment. In TEST, the data will be indexed and processed almost exactly as on GBIF.org, and it allows you to verify that the data looks as you expect and is being indexed correctly. The indexing takes some time, and not all elements are added immediately (e.g. the map of the samples).</Text>} /></Space></Row>
+          <Row><Space style={{marginTop: "10px"}}><Button loading={validating} disabled={!hasDWC} onClick={() => validateDWCa(dataset?.id)} >Validate DWC archive</Button><Help title="Publishing" content={<Text>You can validate the Darwin Core Archive using the GBIF data validator. The GBIF data validator is a service that allows anyone with a GBIF-relevant dataset to receive a report on the syntactical correctness and the validity of the content contained within the dataset. By submitting a dataset to the validator, you can go through the validation and interpretation procedures usually associated with publishing in GBIF and quickly determine potential issues in data - without having to publish it.</Text>} /></Space></Row>
        </Col>
         <Col>
         <Row> {gbifUatKey && <Button  type="link" target="_blank" href={`https://www.gbif-test.org/dataset/${gbifUatKey}`}>See test publication</Button>}</Row>
