@@ -10,6 +10,7 @@ import Help from "../Components/Help";
 import { numberFormatter } from "../Util/formatters";
 import { escapeHtml } from "../Util/html";
 import Rarefaction from "./Rarefaction";
+import Accumulation from "./Accumulation";
 const { Text } = Typography;
 HC_exporting(Highcharts);
 HC_more(Highcharts);
@@ -19,6 +20,7 @@ const MEASURES = {
   shannon: { label: "Shannon", axisTitle: "Shannon diversity" }
 };
 const RAREFACTION = "rarefaction";
+const ACCUMULATION = "accumulation";
 const READS = "readCount";
 // More groups than this cannot be read in the chart
 const MAX_GROUPS = 30;
@@ -157,7 +159,7 @@ const Diversity = ({ datasetKey, samples, loading, selectedSample, onSampleClick
     .filter(([, { type }]) => type)), [samples]);
 
   const { options, missing } = useMemo(() => {
-    if (!diversity || !samples?.id || measure === RAREFACTION) {
+    if (!diversity || !samples?.id || !MEASURES[measure]) {
       return {};
     }
     const values = compareBy === READS ? diversity.readCount : (fields[compareBy]?.values || []);
@@ -179,6 +181,12 @@ const Diversity = ({ datasetKey, samples, loading, selectedSample, onSampleClick
     };
   }, [diversity, samples, fields, measure, compareBy, selectedSample, onSampleClick]);
 
+  // Accumulation curves can only be compared by groups. The field is kept for the other plots
+  const groupBy = fields[compareBy]?.type === "groups" ? compareBy : null;
+  const compareByOptions = measure === ACCUMULATION
+    ? [{ value: READS, label: "All samples" }, ...Object.keys(fields).filter(field => fields[field].type === "groups").map(field => ({ value: field, label: field }))]
+    : [{ value: READS, label: "Number of reads" }, ...Object.keys(fields).map(field => ({ value: field, label: field }))];
+
   if (failed || (!loading && !samples?.id)) {
     return <Empty style={{ padding: "48px" }} description="The diversity of the samples could not be loaded" />;
   }
@@ -191,10 +199,10 @@ const Diversity = ({ datasetKey, samples, loading, selectedSample, onSampleClick
         <span style={{ whiteSpace: "nowrap" }}>Compare by:</span>
         <Select
           showSearch
-          value={compareBy}
+          value={measure === ACCUMULATION ? groupBy || READS : compareBy}
           onChange={setCompareBy}
           style={{ flex: 1, minWidth: 0 }}
-          options={[{ value: READS, label: "Number of reads" }, ...Object.keys(fields).map(field => ({ value: field, label: field }))]}
+          options={compareByOptions}
         />
       </Flex>}
       <Flex align="center" gap={8} style={{ marginLeft: "auto" }}>
@@ -203,7 +211,8 @@ const Diversity = ({ datasetKey, samples, loading, selectedSample, onSampleClick
           onChange={setMeasure}
           options={[
             ...Object.entries(MEASURES).map(([value, { label }]) => ({ value, label })),
-            { value: RAREFACTION, label: "Rarefaction" }
+            { value: RAREFACTION, label: "Rarefaction" },
+            { value: ACCUMULATION, label: "Accumulation" }
           ]}
         />
         {/* Without a width of its own, the popover flickers when there is little room to the right */}
@@ -211,15 +220,16 @@ const Diversity = ({ datasetKey, samples, loading, selectedSample, onSampleClick
           <li><b>OTU richness</b> is the number of OTUs/ASVs in a sample. It usually increases with the number of reads, so samples with very different read counts are hard to compare.</li>
           <li><b>Shannon</b> (<a href="https://en.wikipedia.org/wiki/Diversity_index#Shannon_index" target="_blank" rel="noreferrer">Shannon index</a>, natural logarithm) also takes into account how evenly the reads are distributed. Reads do not directly reflect how much there is of a species.</li>
           <li><b>Rarefaction</b> (<a href="https://en.wikipedia.org/wiki/Rarefaction_(ecology)" target="_blank" rel="noreferrer">rarefaction curves</a>) shows how many OTUs to expect in a sample if it had fewer reads. A curve that flattens out means that more reads would probably not have found many more OTUs. If OTUs with a single read were removed from the data, the curves flatten out too early.</li>
+          <li><b>Accumulation</b> (<a href="https://en.wikipedia.org/wiki/Species_discovery_curve" target="_blank" rel="noreferrer">species accumulation curve</a>) shows how many OTUs to expect in total in fewer of the samples. A curve that flattens out means that more samples like these would probably not add many new OTUs. It often keeps rising, as rare OTUs and sequencing errors keep adding new ones. Only text fields can be used to compare.</li>
           <li>Fields with numbers are shown as points, and fields with text as boxes: the median, the middle half of the samples, and whiskers to the last sample within 1.5 times the height of the box. Groups with fewer than {MIN_SAMPLES_FOR_BOX} samples have no box.</li>
           <li>Text fields with more than {MAX_GROUPS} different values, and fields with the same value for all samples, cannot be selected.</li>
         </ul>} />
       </Flex>
     </Flex>
+    {measure === RAREFACTION && <Rarefaction datasetKey={datasetKey} sampleIds={samples.id} selectedSample={selectedSample} onSampleClick={onSampleClick} />}
+    {measure === ACCUMULATION && <Accumulation datasetKey={datasetKey} groupBy={groupBy} />}
     {/* A new chart for each field, as Highcharts keeps settings from the last one */}
-    {measure === RAREFACTION
-      ? <Rarefaction datasetKey={datasetKey} sampleIds={samples.id} selectedSample={selectedSample} onSampleClick={onSampleClick} />
-      : <HighchartsReact key={compareBy} highcharts={Highcharts} options={options} />}
+    {options && <HighchartsReact key={compareBy} highcharts={Highcharts} options={options} />}
     {missing > 0 && <Text type="secondary">
       {numberFormatter.format(missing)} {missing === 1 ? "sample is" : "samples are"} not shown, because {missing === 1 ? "it has" : "they have"} no reads or no value for this field.
     </Text>}
