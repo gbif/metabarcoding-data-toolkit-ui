@@ -237,7 +237,7 @@ const geoJsonFilterFn = (geoJsonFeature) => {
                     </Col>
                     <Col span={expanded ? 12 : 24}>
                         {!isNaN(samplIdToArrayIndex.get((selectedSample || "").toString())) ? <Tabs 
-                    tabBarExtraContent={<Select showSearch style={{ width: 130 }} options={(samples?.id || []).map(s => ({value: `${s}`, label: `${s}`}))} value={selectedSample} onChange={setSelectedSample} />} defaultActiveKey="1" items={[
+                    tabBarExtraContent={<Select showSearch style={{ width: 130 }} popupMatchSelectWidth={240} options={(samples?.id || []).map(s => ({value: `${s}`, label: `${s}`}))} value={selectedSample} onChange={setSelectedSample} />} defaultActiveKey="1" items={[
 
                     {
                         key: '1',
