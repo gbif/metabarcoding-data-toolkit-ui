@@ -1,16 +1,21 @@
 # GBIF Metabarcoding Data Toolkit
 
-This is the user interface for a tool that converts OTU/ASV tables in tsv and xlsx to [BIOM format](https://biom-format.org/).
-The generated BIOM files can be converted to [Darwin core](https://dwc.tdwg.org/) and published to https://www.gbif.org/.
-It works on top of [metabarcoding-data-toolkit-backend](https://github.com/gbif/metabarcoding-data-toolkit-backend).
+The Metabarcoding Data Toolkit (MDT) is a web application for publishing DNA metabarcoding (eDNA) datasets to [GBIF](https://www.gbif.org/), the Global Biodiversity Information Facility. It is made for researchers and others who have an OTU/ASV table and want to share their data, without having to know the biodiversity data standards or write any code.
 
-## Overall idea
-* Web-based interface/tool that lets researchers (or other) publish a Metabarcoding dataset to GBIF
-* Minimal preparation/reformatting required
-* Standardise and automate important steps to ensure interoperability with other datasets
-* Compliance with community standards
-* Include as many immediate benefits as long as they are easily implemented
-* Prioritize fast and easy publication and online visibility (and later curation, correction) as opposed to a tedious publishing process with many steps and choices
+You upload the tables you already have, and the MDT guides you through the rest:
+
+1. **Upload** an OTU/ASV table with its samples, taxonomy and sequences, as Excel, text (TSV/CSV) and fasta files, BIOM 2.1 or [FAIRe](https://fair-edna.github.io/) templates.
+2. **Map** your column names to standard terms. Names that are already standard are recognised.
+3. **Process** the data. The MDT checks that the tables fit together and, for common marker genes, can assign taxonomy to your sequences.
+4. **Review** your samples on a map and in charts of taxonomic composition, diversity and similarity.
+5. **Describe** the dataset: who made it, how, and why.
+6. **Export and publish** to GBIF.org, where the dataset gets a DOI and can be found, used and cited.
+
+Each dataset also gets its own public page, where others can explore it and download it as a [Darwin Core Archive](https://dwc.tdwg.org/text/), a Darwin Core Data Package or [BIOM](https://biom-format.org/) files.
+
+The MDT is run as a number of installations for countries, regions and themes. Some publish directly to GBIF.org, others only prepare the files for publishing. To try it out, use the test installation below.
+
+This repository holds the user interface. The data processing and the API are in [metabarcoding-data-toolkit-backend](https://github.com/gbif/metabarcoding-data-toolkit-backend).
 
 ## Installations and Guide
 * [MDT user guide](https://doi.org/10.35035/doc-wkpc-m352)
